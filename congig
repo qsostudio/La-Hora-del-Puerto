@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Configurar el acceso de administrador · La Hora del Puerto</title>
+<!--
+  Herramienta para quien gestiona la web de la carta (no para el administrador).
+  Ábrela en tu ordenador con doble clic; no hace falta subirla a la web.
+
+  Guarda en el index.html de GitHub, dentro del bloque <script id="menu-admin">,
+  la conexión con GitHub (repositorio + clave fine-grained solo para ese
+  repositorio) cifrada con AES-GCM. La clave de cifrado sale del usuario y la
+  contraseña del administrador (PBKDF2-SHA256, 600000 vueltas), así que en la
+  web solo se ve un bloque cifrado y el administrador solo ve «Usuario» y
+  «Contraseña». Esta herramienta no guarda nada en el ordenador.
+-->
+<style>
+  :root{
+    --bg:#FAFAF7;--card:#FFFFFF;--ink:#132435;--ink-2:#4B5B6C;--ink-3:#717E8B;--line:#E3E1DA;
+    --gold:#C2952F;--gold-ink:#87621A;--cobalt:#1F4E9E;--danger:#A3302A;--ok:#2F6B3A;--ok-bg:#EEF6EF;
+    --text:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+    --display:'Iowan Old Style',Georgia,'Times New Roman',serif;
+    color-scheme:light dark;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0C1722;--card:#12202E;--ink:#EFEBE1;--ink-2:#AEB8C2;--ink-3:#8592A0;--line:#22364A;
+      --gold:#D8AE4E;--gold-ink:#E2BD66;--cobalt:#7E9FDB;--danger:#F0897E;--ok:#8FD19B;--ok-bg:#15301E}
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--text)}
+  main{max-width:620px;margin:0 auto;padding:28px 18px 56px}
+  .sign{margin:0 0 4px;font:italic 400 18px/1.2 var(--display);color:var(--gold-ink)}
+  h1{margin:0 0 10px;font:600 26px/1.2 var(--display)}
+  h2{margin:0 0 4px;font:600 19px/1.3 var(--text)}
+  p{margin:10px 0 0}
+  .lead{color:var(--ink-2)}
+  .card{margin-top:20px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  .card>p:first-of-type{margin-top:4px;color:var(--ink-2)}
+  .field{display:block;margin:14px 0 0}
+  .field>span{display:block;margin-bottom:6px;font:600 14.5px/1.3 var(--text)}
+  .field input,textarea{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:400 16px/1.25 var(--text)}
+  textarea{font:400 13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical;word-break:break-all}
+  .field input:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+  .field small{display:block;margin-top:5px;font-size:13.5px;line-height:1.4;color:var(--ink-3)}
+  details{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+  summary{cursor:pointer;font:600 14.5px/1.3 var(--text)}
+  ol,ul{margin:10px 0 0;padding-left:22px}
+  li{margin-top:6px}
+  code{font:400 13.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1px 4px;border-radius:4px;background:var(--line)}
+  a{color:var(--cobalt)}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .btn{min-height:44px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:600 15px/1.2 var(--text);cursor:pointer}
+  .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  .btn:disabled{opacity:.55;cursor:progress}
+  .form-err{color:var(--danger);font-weight:600}
+  .form-busy{color:var(--ink-2)}
+  .done{border-color:var(--ok);background:var(--ok-bg)}
+  .done h2{color:var(--ok)}
+  .note{font-size:14px;color:var(--ink-3)}
+  .notes h2{font-size:16px}
+  .notes{color:var(--ink-2);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <p class="sign">La Hora del Puerto</p>
+  <h1>Acceso de administrador de la carta</h1>
+  <p class="lead">Esta herramienta es para quien gestiona la web. Guarda en el index.html de GitHub el usuario y la contraseña del administrador junto con la conexión con GitHub, todo cifrado. En la carta, el administrador solo verá «Usuario» y «Contraseña».</p>
+
+  <p id="noCrypto" class="form-err" hidden>Este navegador no puede cifrar. Abre la herramienta con Chrome, Edge, Firefox o Safari actualizados.</p>
+
+  <form id="form" novalidate>
+    <section class="card">
+      <h2>1. Conexión con GitHub</h2>
+      <p>La clave solo sirve para el repositorio de la web y queda cifrada: nadie la ve en la carta.</p>
+      <label class="field"><span>Repositorio de la web</span>
+        <input id="repo" type="text" placeholder="mi-usuario/mi-web" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <small>Como usuario/nombre. También vale la dirección del repositorio o de la web en github.io.</small></label>
+      <details id="tokenHelp">
+        <summary>Cómo crear la clave solo para este repositorio</summary>
+        <ol>
+          <li>Pulsa «Abrir GitHub para crear la clave». Se abre GitHub con casi todo rellenado: el nombre, sin caducidad y el permiso «Contents: Read and write».</li>
+          <li>En «Repository access» elige «Only select repositories» y marca solo el repositorio de la web.</li>
+          <li>Pulsa «Generate token», copia la clave (empieza por <code>github_pat_</code>) y pégala aquí debajo. GitHub solo la enseña una vez.</li>
+        </ol>
+        <div class="actions"><button type="button" class="btn" id="openGh">Abrir GitHub para crear la clave</button></div>
+      </details>
+      <label class="field"><span>Clave de GitHub</span>
+        <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <small>Tiene que ser «fine-grained» (empieza por github_pat_). Las antiguas, que sirven para todos los repositorios, no se aceptan.</small></label>
+      <details>
+        <summary>Más opciones</summary>
+        <label class="field"><span>Archivo de la carta en el repositorio</span>
+          <input id="path" type="text" value="index.html" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="field"><span>Rama</span>
+          <input id="branch" type="text" placeholder="la principal" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <small>Déjalo en blanco para usar la principal.</small></label>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>2. Usuario del administrador</h2>
+      <p>Es lo único que tendrá que escribir el administrador para entrar. Si ya había uno, deja de funcionar.</p>
+      <label class="field"><span>Usuario</span>
+        <input id="user" type="text" placeholder="admin" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <small>No distingue mayúsculas de minúsculas.</small></label>
+      <label class="field"><span>Contraseña</span>
+        <input id="pass1" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+        <small>Al menos 10 caracteres. Mejor una frase fácil de recordar, por ejemplo tres palabras y un número.</small></label>
+      <label class="field"><span>Repite la contraseña</span>
+        <input id="pass2" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
+    </section>
+
+    <p id="err" class="form-err" role="alert" hidden></p>
+    <p id="busy" class="form-busy" aria-live="polite" hidden></p>
+    <div class="actions">
+      <button type="submit" class="btn primary" id="saveBtn">Guardar el acceso en GitHub</button>
+      <button type="button" class="btn" id="genBtn">Solo generar el bloque</button>
+    </div>
+  </form>
+
+  <section id="done" class="card done" hidden tabindex="-1">
+    <h2>Listo</h2>
+    <p>El acceso está guardado en GitHub. En uno o dos minutos el administrador ya podrá entrar desde «Acceso administrador», al final de la carta.</p>
+    <p>El administrador entra con el usuario <b id="doneUser"></b> y la contraseña que has puesto.</p>
+    <p><a id="doneCommit" href="#" target="_blank" rel="noopener noreferrer">Ver el cambio en GitHub</a> · <a id="doneSite" href="#" target="_blank" rel="noopener noreferrer">Abrir la carta</a></p>
+  </section>
+
+  <section id="manual" class="card" hidden tabindex="-1">
+    <h2>Bloque para pegar a mano</h2>
+    <ol>
+      <li>Abre el index.html de la carta con un editor de texto.</li>
+      <li>Busca la línea que empieza por <code>&lt;script id="menu-admin"</code>.</li>
+      <li>Sustitúyela entera por este bloque, guarda el archivo y súbelo a GitHub.</li>
+    </ol>
+    <label class="field"><span>Bloque</span><textarea id="blockText" rows="7" readonly spellcheck="false"></textarea></label>
+    <div class="actions"><button type="button" class="btn" id="copyBtn">Copiar el bloque</button></div>
+    <p class="note">Así no se comprueba la clave con GitHub. Si no fuese buena, el administrador verá un aviso al pulsar «Guardar» en la carta.</p>
+  </section>
+
+  <section class="card notes">
+    <h2>Cuándo usar esta herramienta</h2>
+    <ul>
+      <li>La primera vez, para crear el usuario y la contraseña del administrador.</li>
+      <li>Para cambiarlos, por ejemplo si el administrador olvida la contraseña. Los anteriores dejan de funcionar.</li>
+      <li>Si la clave de GitHub deja de funcionar o la borras: crea otra y vuelve a guardar el acceso.</li>
+    </ul>
+    <p>Antes de usarla, el index.html nuevo de la carta tiene que estar ya en GitHub. Esta herramienta no guarda nada en el ordenador y no hace falta subirla a la web.</p>
+    <p>Si cambias la clave, borra la anterior en GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var KDF_ITER = 600000;   /* igual que en la carta */
+  var MIN_PASS = 10;
+  var REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+  var DATA_RE = /(<script id="menu-data" type="application\/json">)[\s\S]*?(<\/script>)/;
+  var ADMIN_RE = /(<script id="menu-admin" type="application\/json">)[\s\S]*?(<\/script>)/;
+  var MARK = 'configurar-acceso.html';   /* solo lo tiene el index.html que sabe usar este acceso */
+
+  function $(id) { return document.getElementById(id); }
+  var form = $('form'), errEl = $('err'), busyEl = $('busy'), saveBtn = $('saveBtn'), genBtn = $('genBtn');
+  var f = { repo: $('repo'), token: $('token'), path: $('path'), branch: $('branch'), user: $('user'), pass1: $('pass1'), pass2: $('pass2') };
+
+  var cryptoOk = !!(window.crypto && crypto.subtle && window.TextEncoder && window.fetch);
+  if (!cryptoOk) { $('noCrypto').hidden = false; saveBtn.disabled = true; genBtn.disabled = true; }
+
+  /* ---------- mensajes ---------- */
+  function showError(m, input) {
+    busyEl.hidden = true;
+    errEl.textContent = m;
+    errEl.hidden = false;
+    setBusy(false);
+    if (input) input.focus();
+  }
+  function showBusy(m) { errEl.hidden = true; busyEl.textContent = m; busyEl.hidden = false; setBusy(true); }
+  function setBusy(on) { saveBtn.disabled = on || !cryptoOk; genBtn.disabled = on || !cryptoOk; }
+  function clearMsgs() { errEl.hidden = true; busyEl.hidden = true; }
+
+  /* ---------- datos del formulario ---------- */
+  function normRepo(v) {
+    v = String(v || '').trim();
+    var m = /^(?:https?:\/\/)?([a-z0-9-]+)\.github\.io(?:\/([^\/?#]+))?/i.exec(v);
+    if (m) return m[2] && !/\.html?$/i.test(m[2]) ? m[1] + '/' + m[2] : m[1] + '/' + m[1].toLowerCase() + '.github.io';
+    v = v.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').replace(/[?#].*$/, '').replace(/^\/+|\/+$/g, '');
+    return v.split('/').slice(0, 2).join('/').replace(/\.git$/i, '');
+  }
+  function cleanPath(v) { return String(v || '').trim().replace(/^\/+/, ''); }
+  function normUser(u) { var x = String(u || '').trim().toLowerCase(); return x.normalize ? x.normalize('NFC') : x; }
+  function tokenProblem(t) {
+    if (!t) return 'Pega la clave de GitHub.';
+    if (/^gh[a-z]_/.test(t)) return 'Esa clave es de las antiguas y daría acceso a todos tus repositorios. Crea una nueva solo para este repositorio con «Abrir GitHub para crear la clave».';
+    if (t.indexOf('github_pat_') !== 0) return 'La clave tiene que empezar por github_pat_. Cópiala entera desde GitHub.';
+    if (/\s/.test(t)) return 'La clave no puede tener espacios. Cópiala otra vez desde GitHub.';
+    return '';
+  }
+  function tokenLink(repo) {
+    var r = normRepo(repo);
+    var q = 'name=' + encodeURIComponent('Carta La Hora del Puerto') +
+      '&description=' + encodeURIComponent('Solo para guardar la carta desde la web' + (REPO_RE.test(r) ? ' (' + r + ')' : '')) +
+      '&expires_in=none&contents=write';
+    if (REPO_RE.test(r)) q += '&target_name=' + encodeURIComponent(r.split('/')[0]);
+    return 'https://github.com/settings/personal-access-tokens/new?' + q;
+  }
+  $('openGh').addEventListener('click', function () { window.open(tokenLink(f.repo.value), '_blank', 'noopener'); });
+
+  function readForm() {
+    clearMsgs();
+    var a = { repo: normRepo(f.repo.value), branch: f.branch.value.trim(), path: cleanPath(f.path.value) || 'index.html', token: f.token.value.trim() };
+    if (!REPO_RE.test(a.repo)) { showError('Escribe el repositorio como usuario/nombre (por ejemplo, mi-usuario/mi-web).', f.repo); return null; }
+    var tp = tokenProblem(a.token);
+    if (tp) { $('tokenHelp').open = true; showError(tp, f.token); return null; }
+    var user = f.user.value.trim();
+    if (!user) { showError('Escribe el usuario del administrador.', f.user); return null; }
+    var pass = f.pass1.value;
+    if (pass.length < MIN_PASS) { showError('La contraseña tiene que tener al menos ' + MIN_PASS + ' caracteres.', f.pass1); return null; }
+    if (pass !== f.pass2.value) { showError('Las dos contraseñas no coinciden.', f.pass2); return null; }
+    return { a: a, user: user, pass: pass };
+  }
+
+  /* ---------- cifrado (el mismo que usa la carta para abrirlo) ---------- */
+  function toB64(u8) { var t = ''; for (var i = 0; i < u8.length; i++) t += String.fromCharCode(u8[i]); return btoa(t); }
+  function passKey(user, pass, salt, iter) {
+    var p = normUser(user) + '\n' + String(pass);
+    if (p.normalize) p = p.normalize('NFC');
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(p), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, k,
+        { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function seal(payload, user, pass) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return passKey(user, pass, salt, KDF_ITER).then(function (key) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(JSON.stringify(payload)));
+    }).then(function (ct) {
+      return { v: 2, kdf: 'PBKDF2-SHA256', iter: KDF_ITER, ts: Date.now(), salt: toB64(salt), iv: toB64(iv), data: toB64(new Uint8Array(ct)) };
+    });
+  }
+  function blockLine(cfg) { return '<script id="menu-admin" type="application/json">' + JSON.stringify(cfg) + '<\/script>'; }
+
+  /* ---------- GitHub ---------- */
+  function enc(p) { return String(p).split('/').map(encodeURIComponent).join('/'); }
+  function ghErr(status, msg) { var e = new Error(msg || ('GitHub ' + status)); e.status = status; return e; }
+  function gh(a, method, path, body, raw) {
+    var url = 'https://api.github.com/repos/' + a.repo + path;
+    if (method === 'GET') url += (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
+    var hd = { Authorization: 'Bearer ' + a.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' };
+    if (body) hd['Content-Type'] = 'application/json';
+    return fetch(url, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      if (!r.ok) throw ghErr(r.status);
+      return raw ? r.text() : r.json();
+    }, function () { throw ghErr(0); });
+  }
+  function headOf(a) {
+    return gh(a, 'GET', '/git/ref/heads/' + enc(a.branch)).then(function (ref) {
+      return gh(a, 'GET', '/git/commits/' + ref.object.sha).then(function (c) { return { commit: ref.object.sha, tree: c.tree.sha }; });
+    });
+  }
+  function getFile(a, path, sha) { return gh(a, 'GET', '/contents/' + enc(path) + '?ref=' + sha, null, true); }
+  function commitFile(a, base, content, message) {
+    var sha = '';
+    return gh(a, 'POST', '/git/blobs', { content: content, encoding: 'utf-8' }).then(function (b) {
+      return gh(a, 'POST', '/git/trees', { base_tree: base.tree, tree: [{ path: a.path, mode: '100644', type: 'blob', sha: b.sha }] });
+    }).then(function (t) {
+      return gh(a, 'POST', '/git/commits', { message: message, tree: t.sha, parents: [base.commit] });
+    }).then(function (c) {
+      sha = c.sha;
+      return gh(a, 'PATCH', '/git/refs/heads/' + enc(a.branch), { sha: c.sha, force: false });
+    }).then(function () { return sha; });
+  }
+  /* Comprueba la clave y busca el index.html de la carta */
+  function connect(a) {
+    return gh(a, 'GET', '').then(function (info) {
+      if (info.full_name) a.repo = info.full_name;
+      if (!a.branch) a.branch = info.default_branch || 'main';
+      return headOf(a);
+    }).then(function (base) {
+      var tries = [a.path, 'index.html', 'docs/index.html'].filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+      function next(i) {
+        if (i >= tries.length) throw ghErr(-1, 'archivo');
+        return getFile(a, tries[i], base.commit).then(function (src) {
+          if (!DATA_RE.test(src)) return next(i + 1);
+          a.path = tries[i];
+          if (!ADMIN_RE.test(src) || src.indexOf(MARK) < 0) throw ghErr(-1, 'viejo');
+          return { src: src, base: base };
+        }, function (e) { if (e.status === 404) return next(i + 1); throw e; });
+      }
+      return next(0);
+    });
+  }
+  function ghMsg(e) {
+    var st = e && e.status, m = e && e.message;
+    if (m === 'viejo') return 'El index.html que hay en GitHub es una versión anterior de la carta. Sube primero el index.html nuevo (en GitHub: Add file → Upload files) y vuelve a pulsar «Guardar el acceso en GitHub».';
+    if (m === 'archivo') return 'No encuentro el index.html de la carta en ese repositorio. Revisa el nombre del repositorio y, en «Más opciones», el archivo y la rama.';
+    if (st === 0) return 'No se ha podido conectar con GitHub. Comprueba la conexión a internet y vuelve a intentarlo.';
+    if (st === 401) return 'GitHub no acepta la clave: puede que esté mal copiada, que haya caducado o que la hayas borrado.';
+    if (st === 403) return 'La clave no tiene permiso para cambiar el repositorio. Al crearla, en los permisos pon «Contents» en «Read and write».';
+    if (st === 404) return 'GitHub no encuentra el repositorio, o la clave no tiene acceso a él. Revisa el nombre y, al crear la clave, en «Repository access» marca ese repositorio.';
+    if (st === 409) return 'El repositorio está vacío o ahora mismo no se puede escribir en él.';
+    if (st === 422) return 'La web ha cambiado en GitHub justo a la vez. Vuelve a intentarlo.';
+    return 'GitHub ha respondido con un error' + (st > 0 ? ' (' + st + ')' : '') + '. Vuelve a intentarlo en un momento.';
+  }
+  function siteUrl(a) {
+    var p = a.repo.split('/'), owner = p[0].toLowerCase(), name = p[1];
+    var base = name.toLowerCase() === owner + '.github.io' ? 'https://' + owner + '.github.io/' : 'https://' + owner + '.github.io/' + name + '/';
+    var file = a.path.replace(/^docs\//, '').replace(/(^|\/)index\.html$/, '$1');
+    return base + file;
+  }
+
+  /* ---------- acciones ---------- */
+  function hidePanels() { $('done').hidden = true; $('manual').hidden = true; }
+  function forgetSecrets() { f.token.value = ''; f.pass1.value = ''; f.pass2.value = ''; }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (saveBtn.disabled) return;
+    hidePanels();
+    var r = readForm();
+    if (!r) return;
+    var a = r.a;
+    showBusy('Comprobando la clave y buscando la carta en GitHub…');
+    function attempt(n) {
+      return connect(a).then(function (c) {
+        showBusy('Cifrando y guardando el acceso…');
+        return seal({ repo: a.repo, branch: a.branch, path: a.path, token: a.token }, r.user, r.pass).then(function (cfg) {
+          var out = c.src.replace(ADMIN_RE, function (m, x, y) { return x + JSON.stringify(cfg) + y; });
+          return commitFile(a, c.base, out, 'Acceso de administrador de la carta');
+        });
+      }).catch(function (e) {
+        if (e && e.status === 422 && n < 2) return attempt(n + 1);
+        throw e;
+      });
+    }
+    attempt(0).then(function (sha) {
+      clearMsgs();
+      setBusy(false);
+      forgetSecrets();
+      $('doneUser').textContent = '«' + r.user + '»';
+      $('doneCommit').href = 'https://github.com/' + a.repo + '/commit/' + sha;
+      $('doneSite').href = siteUrl(a);
+      $('done').hidden = false;
+      $('done').focus();
+      $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, function (e) {
+      showError(ghMsg(e));
+    });
+  });
+
+  genBtn.addEventListener('click', function () {
+    if (genBtn.disabled) return;
+    hidePanels();
+    var r = readForm();
+    if (!r) return;
+    var a = r.a;
+    showBusy('Cifrando…');
+    seal({ repo: a.repo, branch: a.branch, path: a.path, token: a.token }, r.user, r.pass).then(function (cfg) {
+      clearMsgs();
+      setBusy(false);
+      forgetSecrets();
+      $('blockText').value = blockLine(cfg);
+      $('manual').hidden = false;
+      $('manual').focus();
+      $('manual').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, function () { showError('No se ha podido cifrar. Prueba con otro navegador.'); });
+  });
+
+  $('copyBtn').addEventListener('click', function () {
+    var t = $('blockText'), btn = this;
+    function ok() { btn.textContent = 'Copiado'; setTimeout(function () { btn.textContent = 'Copiar el bloque'; }, 2000); }
+    function fallback() { t.focus(); t.select(); try { if (document.execCommand('copy')) ok(); } catch (e) {} }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, fallback);
+    else fallback();
+  });
+})();
+</script>
+</body>
+</html>
