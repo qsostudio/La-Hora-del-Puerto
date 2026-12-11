@@ -246,9 +246,6 @@
   .field input{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--cal);color:var(--ink);font:400 16px/1.2 var(--text)}
   .field input:focus{outline:2px solid var(--gold);outline-offset:1px}
   .field small{display:block;margin-top:5px;font:400 13.5px/1.4 var(--text);color:var(--ink-3)}
-  .modal details{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
-  .modal summary{cursor:pointer;font:600 14.5px/1.3 var(--text);color:var(--ink)}
-  .modal details ol{margin-bottom:0}
   .modal a{color:var(--cobalt)}
   .modal .form-err{margin:14px 0 0;color:var(--danger);font-weight:500}
   .modal .form-busy{margin:14px 0 0}
@@ -316,10 +313,11 @@
 <!--
   ================================================================
   CARTA: DATOS EDITABLES
-  Lo más fácil: pulsa «Acceso administrador», al final de la carta (o abre
-  la web añadiendo ?admin al final de la dirección), entra con la contraseña de
-  administrador, cambia lo que quieras y pulsa «Publicar». La primera vez
-  te pide crear la contraseña y conectar el repositorio de GitHub.
+  Lo más fácil: pulsa «Acceso administrador», al final de la carta, entra
+  con tu usuario y contraseña, cambia lo que quieras y pulsa «Guardar».
+  En uno o dos minutos la web muestra los cambios.
+  El usuario, la contraseña y la conexión con GitHub los configura quien
+  gestiona la web con la herramienta configurar-acceso.html.
 
   También puedes editar este bloque a mano:
   · "es" es el texto en español y "en" el texto en inglés.
@@ -336,7 +334,7 @@
     círculo rosa (tostas) es frutos_secos_rosa.
   · "foto" es la foto del plato (o de todo el grupo): el nombre de una de las
     fotos guardadas en el bloque "menu-fotos", al final de este archivo. Para
-    poner, cambiar o quitar fotos, usa ?admin y el botón «Foto…» del plato.
+    poner, cambiar o quitar fotos, entra como administrador y usa «Foto…».
   · "oculto": true esconde un plato, grupo o sección sin borrarlo.
   · Las secciones salen en el mismo orden que en "pantallas" (1 a 14).
   ================================================================
@@ -1190,8 +1188,9 @@
 
 <!--
   ACCESO DE ADMINISTRADOR · no lo cambies a mano.
-  Guarda, cifrada con la contraseña del administrador, la clave para publicar
-  en GitHub. Se crea y se cambia desde tu-web/?admin (Ayuda → Acceso).
+  Guarda, cifrada con el usuario y la contraseña del administrador, la clave
+  de GitHub (solo para este repositorio) que usa el botón «Guardar».
+  Se crea y se cambia con la herramienta configurar-acceso.html.
 -->
 <script id="menu-admin" type="application/json">{}</script>
 
@@ -1412,7 +1411,7 @@
 
   var params = new URLSearchParams(location.search);
   var wantsEdit = params.has('admin') || params.has('editar') || params.has('edit') || /^#(editar|admin)$/.test(location.hash);
-  var editing = false;   /* se activa solo después de entrar con la contraseña de administrador */
+  var editing = false;   /* se activa solo después de entrar como administrador */
   var preview = false;
   var published = null;
   try { published = normalize(JSON.parse(document.getElementById('menu-data').textContent)); }
@@ -1898,7 +1897,7 @@
       data = d.data;
       editBase = d.base;
       dirty = true;
-      restoredInfo = 'Se han recuperado tus cambios sin publicar (' + fmtDate(d.ts) + ').';
+      restoredInfo = 'Se han recuperado los cambios que no guardaste (' + fmtDate(d.ts) + ').';
     } else {
       staleDraft = d;
     }
@@ -1909,7 +1908,7 @@
     dirty = jsonText(data) !== PUB_TEXT;
     if (dirty) {
       if (!store.set(DRAFT_KEY, JSON.stringify({ base: editBase || PUB_HASH, ts: Date.now(), data: data, fotos: draftFotos() }))) {
-        toast('Este navegador no ha podido guardar el borrador (las fotos nuevas ocupan mucho). Descarga el index.html para no perder los cambios.');
+        toast('Este navegador no ha podido guardar el borrador (las fotos nuevas ocupan mucho). Pulsa «Guardar» para no perder los cambios.');
       }
     }
     else store.del(DRAFT_KEY);
@@ -2230,6 +2229,8 @@
   var modalClose = null;
   function openModal(title, body, actions, onClose) {
     closeModal();
+    var oldToast = document.getElementById('toast');
+    if (oldToast) oldToast.parentNode.removeChild(oldToast);
     var last = document.activeElement;
     var acts = h('div', { class: 'modal-actions' });
     var panel = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'm-title' },
@@ -2272,7 +2273,7 @@
     var box = h('div', { class: 'notice', role: 'note' });
     if (staleDraft) {
       box.appendChild(h('p', { class: 'warn' }, 'Tienes un borrador guardado (' + fmtDate(staleDraft.ts) + ') hecho sobre una versión anterior de la carta.'));
-      box.appendChild(h('p', {}, 'Si lo recuperas, sustituirá a lo que hay publicado ahora.'));
+      box.appendChild(h('p', {}, 'Si lo recuperas, sustituirá a la carta guardada ahora.'));
       box.appendChild(h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn primary', onclick: function () {
           pushUndo(JSON.stringify(data)); data = staleDraft.data; staleDraft = null; saveDraft(); rerender();
@@ -2285,9 +2286,7 @@
     if (!helpSeen) {
       box.appendChild(h('p', { class: 'notice-t' }, 'Estás editando la carta'));
       box.appendChild(h('p', {}, 'Toca cualquier texto o precio para cambiarlo, o una foto para cambiarla. Para la versión en inglés, cambia a English arriba y edita los textos en inglés.'));
-      box.appendChild(h('p', {}, canPublish()
-        ? 'Los cambios se guardan solos en este navegador, pero los clientes no los verán hasta que pulses «Publicar».'
-        : 'Los cambios se guardan solos en este navegador, pero los clientes no los verán hasta que pulses «Descargar index.html» y subas ese archivo a GitHub.'));
+      box.appendChild(h('p', {}, 'Cuando termines, pulsa «Guardar». En uno o dos minutos los clientes verán los cambios.'));
       box.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: function () {
         helpSeen = true; store.set('laHora.ayudaVista', '1'); rerender();
       } }, 'Entendido')));
@@ -2298,16 +2297,16 @@
   function renderEditBar() {
     var acts = h('div', { class: 'edit-actions' });
     function b(t, fn, cls) { acts.appendChild(h('button', { type: 'button', class: cls || null, onclick: fn }, t)); }
-    var pubText = canPublish() ? 'Publicar' : 'Descargar index.html';
+    var saveText = canSave() ? 'Guardar' : 'Descargar index.html';
     if (preview) {
       b('Seguir editando', function () { preview = false; rerender(); }, 'primary');
-      b(pubText, publishOrExport);
+      b(saveText, function () { save(false); });
     } else {
       b('Deshacer', undo);
       b('Vista previa', function () { flushFocus(); preview = true; rerender(); });
       b('Ayuda', openHelp);
       b('Salir', exitEdit);
-      b(pubText, publishOrExport, 'primary');
+      b(saveText, function () { save(false); }, 'primary');
     }
     return h('div', { class: 'edit-bar', role: 'region', 'aria-label': 'Editor de la carta' },
       h('div', { class: 'edit-bar-in' }, h('div', { class: 'edit-status', id: 'edit-status', 'aria-live': 'polite' }), acts));
@@ -2319,10 +2318,10 @@
     el.textContent = '';
     el.appendChild(h('b', {}, preview ? 'Vista previa (así lo verán los clientes)' : 'Editando en ' + (lang === 'es' ? 'español' : 'inglés')));
     el.appendChild(h('br'));
-    el.appendChild(document.createTextNode(publishing ? 'Publicando…'
-      : dirty ? 'Cambios sin publicar, guardados en este navegador'
-      : justPublished ? 'Publicado a las ' + hhmm(justPublished) + ' · los clientes lo verán en 1–2 minutos'
-      : 'Sin cambios respecto a la carta publicada'));
+    el.appendChild(document.createTextNode(saving ? 'Guardando…'
+      : dirty ? 'Hay cambios sin guardar'
+      : justSaved ? 'Guardado a las ' + hhmm(justSaved) + ' · en 1–2 minutos lo verán los clientes'
+      : 'Todo guardado'));
   }
 
   function openHelp() {
@@ -2334,30 +2333,21 @@
         h('li', {}, 'Con los botones de cada plato puedes subirlo o bajarlo, marcar alérgenos, ponerle o cambiarle la foto, ocultarlo (por ejemplo, si se agota) o eliminarlo.'),
         h('li', {}, 'Para el inglés, cambia a English en la barra de arriba y edita esos textos.'),
         h('li', {}, 'Si te equivocas, pulsa «Deshacer».')),
-      h('h3', {}, 'Publicar'),
-      canPublish() ? h('ol', {},
-        h('li', {}, 'Pulsa «Publicar».'),
-        h('li', {}, 'En uno o dos minutos la web publicada muestra la carta nueva.')) : h('ol', {},
-        h('li', {}, 'Pulsa «Descargar index.html».'),
-        h('li', {}, 'En GitHub, abre tu repositorio y elige Add file → Upload files.'),
-        h('li', {}, 'Arrastra el index.html descargado y pulsa Commit changes.'),
-        h('li', {}, 'En uno o dos minutos la web publicada muestra la carta nueva.')),
-      h('p', {}, 'Mientras no publiques, los cambios se quedan guardados en este navegador.'),
-      h('h3', {}, 'Acceso'),
-      h('p', {}, canPublish()
-        ? 'Entras con tu contraseña en ' + adminUrl() + ' y «Publicar» sube los cambios a GitHub (' + auth.repo + ').'
-        : 'Entras con tu contraseña en ' + adminUrl() + '. Para que «Publicar» suba los cambios solo, conecta GitHub en «Contraseña y GitHub».'),
+      h('h3', {}, 'Guardar'),
+      h('p', {}, 'Pulsa «Guardar». En uno o dos minutos la web muestra la carta nueva. Si sales sin guardar, los cambios se quedan en este navegador para la próxima vez.'),
+      h('h3', {}, 'Entrar'),
+      h('p', {}, 'Pulsa «Acceso administrador», al final de la carta, y entra con tu usuario y contraseña.'),
+      h('p', {}, 'Si olvidas la contraseña, pide a quien gestiona la web que te ponga una nueva.'),
       h('div', { class: 'btn-row' },
-        h('button', { type: 'button', class: 'btn', onclick: openAccess }, 'Contraseña y GitHub'),
         h('button', { type: 'button', class: 'btn', onclick: function () { closeModal(); exportHTML(); } }, 'Descargar copia (index.html)')));
-    openModal('Cómo editar y publicar', body, [
+    openModal('Cómo editar y guardar', body, [
       { t: 'Descartar todos los cambios', danger: true, fn: confirmDiscard },
       { t: 'Cerrar', primary: true }
     ]);
   }
 
   function confirmDiscard() {
-    openModal('¿Descartar todos los cambios?', h('p', {}, 'Volverás a la carta que está publicada ahora. Podrás recuperarlos con «Deshacer» mientras no cierres esta página.'), [
+    openModal('¿Descartar todos los cambios?', h('p', {}, 'Volverás a la última carta guardada. Podrás recuperarlos con «Deshacer» mientras no cierres esta página.'), [
       { t: 'Cancelar' },
       { t: 'Descartar', danger: true, fn: function () {
         pushUndo(JSON.stringify(data));
@@ -2373,9 +2363,10 @@
     flushFocus();
     var go = function () { endSession(); location.href = location.pathname; };
     if (!dirty) { go(); return; }
-    openModal('Tienes cambios sin publicar', h('p', {}, 'Se quedan guardados en este navegador. Para seguir otro día, vuelve a entrar en ' + adminUrl() + ' con tu contraseña.'), [
-      { t: 'Seguir editando', primary: true },
-      { t: 'Salir', fn: go }
+    openModal('Tienes cambios sin guardar', h('p', {}, 'Si sales sin guardar, los clientes no los verán. Se quedan en este navegador para la próxima vez que entres.'), [
+      { t: 'Seguir editando' },
+      { t: 'Salir sin guardar', fn: go },
+      { t: 'Guardar y salir', primary: true, fn: function () { save(false, go); } }
     ]);
   }
 
@@ -2420,7 +2411,7 @@
       a.click();
       setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 2000);
       openModal('Se ha descargado index.html', h('div', {},
-        h('p', {}, 'Para publicarlo, súbelo a tu repositorio de GitHub:'),
+        h('p', {}, 'Es una copia de la carta completa. Si alguna vez «Guardar» no funciona, puedes subirla tú a GitHub:'),
         h('ol', {},
           h('li', {}, 'Abre el repositorio y elige Add file → Upload files.'),
           h('li', {}, 'Arrastra el index.html y pulsa Commit changes.'),
@@ -2432,54 +2423,44 @@
 
 
   /* ================= Acceso de administrador ================= */
-  /* La contraseña no se guarda en ningún sitio. Sirve para descifrar (AES-GCM con clave
-     PBKDF2-SHA256) la clave de GitHub guardada en el bloque "menu-admin": sin la contraseña
-     se puede mirar la carta, pero no publicar nada. */
+  /* El administrador entra solo con usuario y contraseña. No se guardan en ningún sitio:
+     sirven para descifrar (AES-GCM con clave PBKDF2-SHA256) la conexión con GitHub guardada
+     en el bloque "menu-admin". Esa conexión la configura quien gestiona la web con la
+     herramienta configurar-acceso.html; desde aquí no se ve ni se puede cambiar. */
   var ADMIN_RE = /(<script id="menu-admin" type="application\/json">)[\s\S]*?(<\/script>)/;
   var DATA_IN_RE = /<script id="menu-data" type="application\/json">([\s\S]*?)<\/script>/;
-  var REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
   var SESSION_KEY = 'laHora.sesion';
-  var LASTPUB_KEY = 'laHora.ultimaPublicacion';
-  var KDF_ITER = 600000;
-  var MIN_PASS = 10;
-  var ADMIN = readAdmin(document.getElementById('menu-admin'));
-  var auth = null;          /* { repo, branch, path, token } después de entrar */
-  var publishing = false;
-  var justPublished = 0;
-  var editBase = '';        /* versión publicada sobre la que se está editando */
+  var LASTPUB_KEY = 'laHora.ultimoGuardado';
+  function readJSON(t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+  function parseAdmin(t) {
+    var o = readJSON(t);
+    return o && o.data && o.salt && o.iv && o.iter ? o : null;
+  }
+  var ADMIN = parseAdmin((document.getElementById('menu-admin') || {}).textContent);
+  var auth = null;          /* conexión con GitHub, descifrada después de entrar */
+  var authUser = '';
+  var saving = false;
+  var justSaved = 0;
+  var editBase = '';        /* versión guardada sobre la que se está editando */
   var pendingInfo = '';
   var lastPub = readJSON(store.get(LASTPUB_KEY));
 
-  function readJSON(t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
-  function readAdmin(el) {
-    var o = el ? readJSON(el.textContent) : null;
-    return o && o.data && o.salt && o.iv && o.iter ? o : null;
-  }
-  function canPublish() { return !!(auth && auth.token && auth.repo); }
+  function canSave() { return !!(auth && auth.token && auth.repo && auth.path); }
   function hhmm(ts) { var d = new Date(ts); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function adminUrl() { return location.href.split('#')[0].split('?')[0] + '?admin'; }
+  function normUser(u) { var x = String(u || '').trim().toLowerCase(); return x.normalize ? x.normalize('NFC') : x; }
 
-  /* ----- cifrado ----- */
-  function toB64(u8) { var t = ''; for (var i = 0; i < u8.length; i++) t += String.fromCharCode(u8[i]); return btoa(t); }
+  /* ----- descifrar la conexión ----- */
   function fromB64(t) { var b = atob(t), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-  function passKey(pass, salt, iter) {
-    var p = String(pass);
+  function passKey(user, pass, salt, iter) {
+    var p = normUser(user) + '\n' + String(pass);
     if (p.normalize) p = p.normalize('NFC');
     return crypto.subtle.importKey('raw', new TextEncoder().encode(p), 'PBKDF2', false, ['deriveKey']).then(function (k) {
       return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, k,
         { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     });
   }
-  function seal(payload, pass) {
-    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    return passKey(pass, salt, KDF_ITER).then(function (key) {
-      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(JSON.stringify(payload)));
-    }).then(function (ct) {
-      return { v: 1, kdf: 'PBKDF2-SHA256', iter: KDF_ITER, salt: toB64(salt), iv: toB64(iv), data: toB64(new Uint8Array(ct)) };
-    });
-  }
-  function unseal(cfg, pass) {
-    return passKey(pass, fromB64(cfg.salt), cfg.iter).then(function (key) {
+  function unseal(cfg, user, pass) {
+    return passKey(user, pass, fromB64(cfg.salt), cfg.iter).then(function (key) {
       return crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(cfg.iv) }, key, fromB64(cfg.data));
     }).then(function (pt) {
       var p = JSON.parse(new TextDecoder().decode(pt));
@@ -2489,34 +2470,15 @@
   }
   function adminBlock(cfg) { return JSON.stringify(cfg); }
 
-  /* ----- sesión (solo en esta pestaña; se borra al cerrarla o al pulsar Salir) ----- */
-  function saveSession(p) { if (ADMIN) store.set(SESSION_KEY, JSON.stringify({ id: ADMIN.salt, p: p }), true); }
+  /* ----- sesión (solo en esta pestaña; Salir la cierra) ----- */
+  function saveSession(p, u) { if (ADMIN) store.set(SESSION_KEY, JSON.stringify({ id: ADMIN.salt, p: p, u: u }), true); }
   function readSession() {
     var x = readJSON(store.get(SESSION_KEY, true));
-    return x && ADMIN && x.id === ADMIN.salt && x.p && typeof x.p === 'object' ? x.p : null;
+    return x && ADMIN && x.id === ADMIN.salt && x.p && typeof x.p === 'object' ? x : null;
   }
-  function endSession() { store.del(SESSION_KEY, true); auth = null; }
+  function endSession() { store.del(SESSION_KEY, true); auth = null; authUser = ''; }
 
   /* ----- GitHub ----- */
-  function guessRepo() {
-    var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname);
-    if (!m) return '';
-    var seg = location.pathname.split('/').filter(Boolean);
-    if (seg.length && !/\.html?$/i.test(seg[0])) return m[1] + '/' + seg[0];
-    return m[1] + '/' + m[1].toLowerCase() + '.github.io';
-  }
-  function guessPath() {
-    if (!/^https?:$/.test(location.protocol)) return 'index.html';
-    var seg = location.pathname.split('/').filter(Boolean);
-    var repo = guessRepo().split('/')[1];
-    if (repo && seg[0] === repo) seg.shift();
-    var file = seg.length && /\.html?$/i.test(seg[seg.length - 1]) ? seg.pop() : 'index.html';
-    return seg.concat(file).join('/');
-  }
-  function normRepo(v) {
-    return String(v || '').trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
-  }
-  function cleanPath(v) { return String(v || '').trim().replace(/^\/+/, ''); }
   function enc(p) { return String(p).split('/').map(encodeURIComponent).join('/'); }
   function ghErr(status, msg) { var e = new Error(msg || ('GitHub ' + status)); e.status = status; return e; }
   function gh(a, method, path, body, raw) {
@@ -2530,7 +2492,9 @@
     }, function () { throw ghErr(0); });
   }
   function headOf(a) {
-    return gh(a, 'GET', '/git/ref/heads/' + enc(a.branch)).then(function (ref) {
+    /* sin rama configurada se usa la principal del repositorio */
+    var first = a.branch ? Promise.resolve() : gh(a, 'GET', '').then(function (info) { a.branch = info.default_branch || 'main'; });
+    return first.then(function () { return gh(a, 'GET', '/git/ref/heads/' + enc(a.branch)); }).then(function (ref) {
       return gh(a, 'GET', '/git/commits/' + ref.object.sha).then(function (c) { return { commit: ref.object.sha, tree: c.tree.sha }; });
     });
   }
@@ -2544,54 +2508,21 @@
       return gh(a, 'PATCH', '/git/refs/heads/' + enc(a.branch), { sha: c.sha, force: false });
     });
   }
-  /* Comprueba la clave y localiza la rama y el index.html de la carta en el repositorio */
-  function connect(a) {
-    var first = a.branch ? Promise.resolve() : gh(a, 'GET', '').then(function (info) { a.branch = info.default_branch || 'main'; });
-    return first.then(function () { return headOf(a); }).then(function (base) {
-      var tries = [a.path, guessPath(), 'index.html', 'docs/index.html'].filter(function (x, i, l) { return x && l.indexOf(x) === i; });
-      function next(i) {
-        if (i >= tries.length) throw ghErr(-1, 'archivo');
-        a.path = tries[i];
-        return getFile(a, base.commit).then(function (src) {
-          if (!DATA_RE.test(src)) return next(i + 1);
-          if (!ADMIN_RE.test(src)) throw ghErr(-1, 'viejo');
-          return { src: src, base: base };
-        }, function (e) { if (e.status === 404) return next(i + 1); throw e; });
-      }
-      return next(0);
-    });
-  }
   function ghMsg(e) {
     var st = e && e.status, m = e && e.message;
-    if (m === 'viejo') return 'El index.html que hay ahora en GitHub es una versión anterior. Sube primero a GitHub este index.html nuevo (Add file → Upload files) y vuelve a intentarlo.';
-    if (m === 'archivo') return 'No encuentro el index.html de la carta en ese repositorio. Revisa el nombre del repositorio y, en «Más opciones», el archivo.';
-    if (m === 'formato') return 'El index.html que hay en GitHub no tiene el formato de la carta.';
     if (st === 0) return 'No se ha podido conectar con GitHub. Comprueba la conexión a internet y vuelve a intentarlo.';
-    if (st === 401) return 'GitHub no acepta la clave: puede que esté mal copiada o que haya caducado. Crea una nueva y cámbiala en Ayuda → Contraseña y GitHub.';
-    if (st === 403) return 'La clave de GitHub no tiene permiso para cambiar el repositorio: necesita «Contents» con «Read and write».';
-    if (st === 404) return 'GitHub no encuentra el repositorio, la rama o el archivo, o la clave no tiene acceso a ese repositorio.';
-    if (st === 409) return 'El repositorio está vacío o ahora mismo no se puede escribir en él.';
+    if (st === 401) return 'La conexión de la web con GitHub ha dejado de funcionar (puede que la clave haya caducado). Avisa a quien gestiona la web.';
+    if (st === 403 || st === 404 || st === 409 || m === 'formato') return 'La conexión de la web con GitHub no está bien configurada. Avisa a quien gestiona la web.';
     if (st === 422) return 'La web ha cambiado en GitHub justo a la vez. Vuelve a intentarlo.';
     return 'GitHub ha respondido con un error' + (st > 0 ? ' (' + st + ')' : '') + '. Vuelve a intentarlo en un momento.';
   }
 
-  /* ----- formularios ----- */
+  /* ----- entrar ----- */
   function field(label, input, hint) { return h('label', { class: 'field' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null); }
-  function pwInput(ac) { return h('input', { type: 'password', autocomplete: ac, autocapitalize: 'off', spellcheck: 'false' }); }
-  function textInput(v, ph) { return h('input', { type: 'text', value: v || '', placeholder: ph || null, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); }
-  function userField() { return h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'admin', hidden: true, tabindex: '-1', 'aria-hidden': 'true' }); }
-  function tokenHelp() {
-    return h('details', {}, h('summary', {}, 'Cómo crear la clave de GitHub'),
-      h('ol', {},
-        h('li', {}, 'Entra en GitHub con tu cuenta y abre ',
-          h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, 'crear clave (fine-grained token)'), '.'),
-        h('li', {}, 'Ponle un nombre, por ejemplo «Carta La Hora», y en caducidad elige «No expiration» o la más larga.'),
-        h('li', {}, 'En «Repository access» elige «Only select repositories» y marca solo el repositorio de la web.'),
-        h('li', {}, 'En los permisos del repositorio, pon «Contents» en «Read and write».'),
-        h('li', {}, 'Pulsa «Generate token», copia la clave (empieza por github_pat_) y pégala aquí. GitHub solo la enseña una vez.')));
-  }
   function openForm(title, nodes, submitText, onSubmit, cancelText, onCancel) {
     closeModal();
+    var oldToast = document.getElementById('toast');
+    if (oldToast) oldToast.parentNode.removeChild(oldToast);
     var err = h('p', { class: 'form-err', role: 'alert', hidden: true });
     var busy = h('p', { class: 'form-busy', 'aria-live': 'polite', hidden: true });
     var submit = h('button', { type: 'submit', class: 'btn primary' }, submitText);
@@ -2615,202 +2546,85 @@
       modalClose = null;
     };
     overlays.appendChild(back);
-    var first = panel.querySelector('input:not([hidden])');
+    var ins = panel.querySelectorAll('input'), first = ins[0];
+    if (first && first.value && ins[1]) first = ins[1];
     if (first) first.focus();
     return ctl;
   }
-  function readPass(f, a, b, optional) {
-    var p = a.value;
-    if (!p && optional) return '';
-    if (p.length < MIN_PASS) { f.error('La contraseña tiene que tener al menos ' + MIN_PASS + ' caracteres.'); a.focus(); return null; }
-    if (p !== b.value) { f.error('Las dos contraseñas no coinciden.'); b.focus(); return null; }
-    return p;
-  }
-  function downloadText(text) {
-    var url = URL.createObjectURL(new Blob([text], { type: 'text/html;charset=utf-8' }));
-    var a = document.createElement('a');
-    a.href = url; a.download = 'index.html'; a.style.display = 'none';
-    overlays.appendChild(a);
-    a.click();
-    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 2000);
-  }
 
-  /* Guarda el acceso nuevo: con clave de GitHub lo sube directamente; sin ella, descarga el index.html */
-  function saveAccess(f, t, pass, done) {
-    if (!t.token) {
-      f.busy('Preparando el archivo…');
-      seal(t, pass).then(function (cfg) {
-        return getSource().then(function (src) {
-          if (!ADMIN_RE.test(src)) throw ghErr(-1, 'formato');
-          downloadText(src.replace(ADMIN_RE, function (m, x, y) { return x + adminBlock(cfg) + y; }));
-          done(cfg, false);
-        });
-      }).catch(function () { f.error('No se ha podido preparar el archivo.'); });
-      return;
-    }
-    if (!REPO_RE.test(t.repo)) { f.error('Escribe el repositorio como usuario/nombre (por ejemplo, ' + (guessRepo() || 'mi-usuario/mi-web') + ').'); return; }
-    f.busy('Comprobando la clave de GitHub…');
-    connect(t).then(function (r) {
-      f.busy('Guardando el acceso en GitHub…');
-      return seal(t, pass).then(function (cfg) {
-        var out = r.src.replace(ADMIN_RE, function (m, x, y) { return x + adminBlock(cfg) + y; });
-        return commitFile(t, r.base, out, 'Acceso de administrador de la carta').then(function () { return cfg; });
-      });
-    }).then(function (cfg) { done(cfg, true); }, function (e) { f.error(ghMsg(e)); });
-  }
-
-  /* Primera vez (o contraseña olvidada): crear el acceso */
-  function openSetup(reset) {
-    var pw1 = pwInput('new-password'), pw2 = pwInput('new-password');
-    var repo = textInput(guessRepo(), 'usuario/repositorio');
-    var tok = h('input', { type: 'password', placeholder: 'github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-    var file = textInput(guessPath(), 'index.html'), branch = textInput('', 'la principal');
-    openForm(reset ? 'Nueva contraseña' : 'Crear el acceso de administrador', [
-      userField(),
-      h('p', {}, reset
-        ? 'Para poner una contraseña nueva hace falta la clave de GitHub (puedes crear otra). Así nadie más puede cambiarla.'
-        : 'Elige la contraseña del administrador. Solo quien la sepa podrá entrar a cambiar la carta.'),
-      field('Contraseña nueva', pw1, 'Al menos ' + MIN_PASS + ' caracteres. Mejor una frase que recuerdes, por ejemplo tres palabras y un número.'),
-      field('Repite la contraseña', pw2),
-      h('h3', {}, 'Publicar directamente desde aquí'),
-      h('p', {}, 'Conecta una vez el repositorio de GitHub donde está la web y el botón «Publicar» subirá los cambios sin descargar nada.' +
-        (reset ? '' : ' Si lo dejas en blanco, para publicar tendrás que descargar el index.html y subirlo a mano.')),
-      field('Repositorio de GitHub', repo, 'Por ejemplo: mi-usuario/mi-web'),
-      field('Clave de GitHub (token)', tok),
-      tokenHelp(),
-      h('details', {}, h('summary', {}, 'Más opciones'),
-        field('Archivo de la carta en el repositorio', file),
-        field('Rama', branch, 'Déjalo en blanco para usar la principal.'))
-    ], reset ? 'Guardar' : 'Crear acceso', function (f) {
-      var pass = readPass(f, pw1, pw2, false);
-      if (pass === null) return;
-      var t = { repo: normRepo(repo.value), branch: branch.value.trim(), path: cleanPath(file.value) || 'index.html', token: tok.value.trim() };
-      if (reset && !t.token) { f.error('Pega una clave de GitHub para poder cambiar la contraseña.'); tok.focus(); return; }
-      saveAccess(f, t, pass, function (cfg, online) {
-        ADMIN = cfg;
-        saveSession(t);
-        f.close();
-        startEditing(t);
-        openModal(reset ? 'Contraseña cambiada' : 'Acceso creado', h('div', {},
-          online
-            ? h('p', {}, 'Listo. Desde ahora, para cambiar la carta entra en ' + adminUrl() + ' con tu contraseña. La web tarda uno o dos minutos en actualizarse.')
-            : h('p', {}, 'Se ha descargado el index.html con tu contraseña. Súbelo a GitHub (Add file → Upload files → Commit changes): hasta entonces la contraseña solo funciona en esta pestaña.'),
-          h('p', {}, 'Guarda esa dirección en favoritos.')), [{ t: 'Empezar a editar', primary: true }]);
-      });
-    }, reset ? 'Cancelar' : 'Volver a la carta', reset ? openLogin : leaveAdmin);
-  }
-
-  function openLogin() {
-    var pw = pwInput('current-password');
+  function openLogin(note) {
+    var us = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'off', spellcheck: 'false', value: store.get('laHora.adminUser') || '' });
+    var pw = h('input', { type: 'password', autocomplete: 'current-password', autocapitalize: 'off', spellcheck: 'false' });
     openForm('Acceso de administrador', [
-      userField(),
-      h('p', {}, 'Escribe la contraseña de administrador para cambiar la carta.'),
-      field('Contraseña', pw),
-      h('p', {}, h('button', { type: 'button', class: 'linkbtn', onclick: function () { openSetup(true); } }, '¿Has olvidado la contraseña?'))
+      note ? h('p', {}, note) : null,
+      field('Usuario', us),
+      field('Contraseña', pw)
     ], 'Entrar', function (f) {
+      var u = us.value.trim();
+      if (!u) { f.error('Escribe tu usuario.'); us.focus(); return; }
       if (!pw.value) { f.error('Escribe la contraseña.'); pw.focus(); return; }
+      if (!ADMIN) { f.error('Todavía no hay ningún usuario administrador. Quien gestiona la web tiene que crearlo.'); return; }
       f.busy('Comprobando…');
-      unseal(ADMIN, pw.value).then(function (p) {
-        saveSession(p);
+      unseal(ADMIN, u, pw.value).then(function (p) {
+        store.set('laHora.adminUser', u);
+        saveSession(p, u);
         f.close();
-        startEditing(p);
+        startEditing(p, u);
       }, function () {
-        f.error('La contraseña no es correcta.');
+        f.error('El usuario o la contraseña no son correctos.');
         pw.select(); pw.focus();
       });
-    }, 'Volver a la carta', leaveAdmin);
-  }
-
-  /* Cambiar la contraseña o la clave de GitHub (desde Ayuda) */
-  function openAccess() {
-    var cur = pwInput('current-password'), pw1 = pwInput('new-password'), pw2 = pwInput('new-password');
-    var repo = textInput((auth && auth.repo) || guessRepo(), 'usuario/repositorio');
-    var tok = h('input', { type: 'password', placeholder: canPublish() ? 'Déjala en blanco para seguir con la actual' : 'github_pat_…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-    var file = textInput((auth && auth.path) || guessPath(), 'index.html'), branch = textInput((auth && auth.branch) || '', 'la principal');
-    openForm('Contraseña y GitHub', [
-      userField(),
-      h('p', {}, canPublish()
-        ? 'Ahora «Publicar» sube los cambios a GitHub, al repositorio ' + auth.repo + ' (rama ' + auth.branch + ').'
-        : 'Ahora mismo no está conectado a GitHub: para publicar hay que descargar el index.html y subirlo a mano.'),
-      field('Contraseña actual', cur),
-      field('Contraseña nueva', pw1, 'Déjala en blanco si no quieres cambiarla. Al menos ' + MIN_PASS + ' caracteres.'),
-      field('Repite la contraseña nueva', pw2),
-      h('h3', {}, 'GitHub'),
-      field('Repositorio de GitHub', repo, 'Por ejemplo: mi-usuario/mi-web'),
-      field('Clave de GitHub (token)', tok, canPublish() ? 'Solo si quieres cambiarla, por ejemplo porque ha caducado.' : null),
-      tokenHelp(),
-      h('details', {}, h('summary', {}, 'Más opciones'),
-        field('Archivo de la carta en el repositorio', file),
-        field('Rama', branch, 'Déjalo en blanco para usar la principal.'))
-    ], 'Guardar', function (f) {
-      if (!cur.value) { f.error('Escribe la contraseña actual.'); cur.focus(); return; }
-      var np = readPass(f, pw1, pw2, true);
-      if (np === null) return;
-      f.busy('Comprobando…');
-      unseal(ADMIN, cur.value).then(function (old) {
-        var t = { repo: normRepo(repo.value), branch: branch.value.trim(), path: cleanPath(file.value) || 'index.html', token: tok.value.trim() || old.token || '' };
-        saveAccess(f, t, np || cur.value, function (cfg, online) {
-          ADMIN = cfg;
-          auth = t;
-          saveSession(t);
-          f.close();
-          rerender();
-          if (online) toast('Acceso guardado. La web lo tendrá en uno o dos minutos.');
-          else openModal('Se ha descargado index.html', h('p', {}, 'Súbelo a GitHub (Add file → Upload files → Commit changes) para que el cambio funcione en la web.'), [{ t: 'Entendido', primary: true }]);
-        });
-      }, function () { f.error('La contraseña actual no es correcta.'); cur.select(); cur.focus(); });
-    });
-  }
-
-  function openAdminFromFooter() {
-    try { history.replaceState(null, '', location.pathname + '?admin'); } catch (e) {}
-    wantsEdit = true;
-    adminGate();
+    }, editing ? 'Cancelar' : 'Volver a la carta', editing ? null : leaveAdmin);
   }
 
   function leaveAdmin() {
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
   }
 
-  function startEditing(p) {
+  function startEditing(p, u) {
     auth = p;
+    authUser = u || '';
     editing = true;
     preview = false;
     editBase = PUB_HASH;
     loadDraft();
     pendingInfo = '';
     if (!restoredInfo && lastPub && lastPub.hash !== PUB_HASH && Date.now() - lastPub.ts < 30 * 60000) {
-      pendingInfo = 'Publicaste cambios el ' + fmtDate(lastPub.ts) + ' y esta página todavía no los muestra. La web tarda un par de minutos en actualizarse: recarga dentro de un momento antes de seguir.';
+      pendingInfo = 'Guardaste cambios a las ' + hhmm(lastPub.ts) + ' y esta página todavía no los muestra. La web tarda un par de minutos en actualizarse: recarga dentro de un momento antes de seguir.';
     }
     render();
   }
 
-  function adminGate() {
+  function openAdmin() {
     if (!window.crypto || !crypto.subtle || !window.TextEncoder || !window.fetch) {
       openModal('No se puede entrar', h('p', {}, 'Para entrar como administrador, abre la web con https:// en un navegador actualizado.'), [{ t: 'Cerrar', primary: true, fn: leaveAdmin }]);
       return;
     }
-    var s = readSession();
-    if (s) startEditing(s);
-    else if (ADMIN) openLogin();
-    else openSetup(false);
+    var x = readSession();
+    if (x) startEditing(x.p, x.u);
+    else openLogin();
+  }
+  function openAdminFromFooter() {
+    try { history.replaceState(null, '', location.pathname + '?admin'); } catch (e) {}
+    wantsEdit = true;
+    openAdmin();
   }
 
-  /* ----- publicar ----- */
+  /* ----- guardar ----- */
   function remoteHash(src) {
     var m = DATA_IN_RE.exec(src), d = null;
     try { d = m ? normalize(JSON.parse(m[1])) : null; } catch (e) {}
     return d ? hash(jsonText(d)) : '';
   }
-  function publishOrExport() { if (canPublish()) publish(false); else exportHTML(); }
-  function publish(force) {
+  function save(force, after) {
     flushFocus();
-    if (publishing) return;
+    if (saving) return;
+    if (!canSave()) { exportHTML(); return; }
     if (!fotosListas) { toast('Un momento: las fotos aún se están cargando. Vuelve a pulsar en unos segundos.'); return; }
-    publishing = true;
+    saving = true;
     updateStatus();
     var a = auth, snap = clone(data), json = jsonText(snap), fotos = fotosText(snap);
-    openModal('Publicando…', h('p', {}, 'Subiendo la carta nueva a GitHub. Tarda unos segundos: no cierres esta página.'), []);
+    openModal('Guardando…', h('p', {}, 'Guardando la carta. Tarda unos segundos: no cierres esta página.'), []);
     function attempt(n) {
       return headOf(a).then(function (base) {
         return getFile(a, base.commit).then(function (src) {
@@ -2827,37 +2641,38 @@
       });
     }
     attempt(0).then(function () {
-      publishing = false;
+      saving = false;
       published = snap;
       PUB_TEXT = json;
       PUB_HASH = hash(json);
       editBase = PUB_HASH;
       lastPub = { hash: PUB_HASH, ts: Date.now() };
       store.set(LASTPUB_KEY, JSON.stringify(lastPub));
-      justPublished = lastPub.ts;
+      justSaved = lastPub.ts;
       pendingInfo = '';
       saveDraft();
-      openModal('Publicado', h('p', {}, 'La carta nueva ya está en GitHub. En uno o dos minutos la verán los clientes.'), [{ t: 'Seguir editando', primary: true }]);
+      closeModal();
+      if (after) { after(); return; }
+      toast('Guardado. En uno o dos minutos lo verán los clientes.');
     }, function (e) {
-      publishing = false;
+      saving = false;
       updateStatus();
       if (e && e.message === 'cambiada') {
-        openModal('La carta publicada ha cambiado', h('p', {}, 'Desde que empezaste a editar se ha publicado otra versión (quizá tú mismo, desde otro móvil u ordenador). Si publicas ahora, la sustituirá la que ves aquí.'), [
+        openModal('La carta ha cambiado', h('p', {}, 'Desde que entraste se ha guardado otra versión de la carta (quizá desde otro móvil u ordenador). Si guardas ahora, se sustituirá por la que ves aquí.'), [
           { t: 'Cancelar' },
-          { t: 'Publicar igualmente', primary: true, fn: function () { publish(true); } }
+          { t: 'Guardar igualmente', primary: true, fn: function () { save(true, after); } }
         ]);
         return;
       }
-      openModal('No se ha podido publicar', h('div', {},
+      openModal('No se ha podido guardar', h('div', {},
         h('p', {}, ghMsg(e)),
-        h('p', {}, 'Tus cambios siguen guardados en este navegador. Si hace falta, puedes descargar el index.html y subirlo a mano.')), [
+        h('p', {}, 'Tus cambios no se pierden: siguen en este navegador.')), [
         { t: 'Descargar index.html', fn: exportHTML },
-        { t: 'Contraseña y GitHub', fn: openAccess },
         { t: 'Cerrar', primary: true }
       ]);
     });
   }
-  window.addEventListener('beforeunload', function (e) { if (publishing) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (saving) { e.preventDefault(); e.returnValue = ''; } });
 
   document.addEventListener('keydown', function (e) {
     if (!isEdit() || modalClose) return;
@@ -2873,7 +2688,7 @@
   if (!splashOpen) goToHash();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadFotos);
   else loadFotos();
-  if (wantsEdit) adminGate();
+  if (wantsEdit) openAdmin();
 })();
 </script>
 
@@ -2881,7 +2696,7 @@
   ================================================================
   FOTOS DE LOS PLATOS
   Cada línea es "nombre": foto. Los platos de la carta usan ese nombre
-  en su campo "foto". Lo más fácil es cambiarlas con ?admin → «Foto…».
+  en su campo "foto". Lo más fácil es cambiarlas como administrador → «Foto…».
   ================================================================
 -->
 <script id="menu-fotos" type="application/json">
