@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <!-- Seguridad: la página solo ejecuta su propio código (por su huella sha256) y solo se conecta a Firebase.
      Si alguna vez se cambia el código de la página, hay que poner aquí su huella nueva. Cambiar la carta no afecta. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xvV+GmretejGGazhtn18ZwuDnaTIi2F03BfOvFuL9KE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GxCkypc87qpBvg1o7tPMAPmcJt9Lh3e+s0ivY0s7U+E='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La Hora del Puerto — Carta</title>
 <meta name="description" content="Carta de La Hora del Puerto en español e inglés. Our menu in Spanish and English.">
@@ -2602,7 +2602,7 @@
     store.set(SES_KEY, JSON.stringify(user), true);
     store.set('laHora.adminEmail', email);
   }
-  function readSession() { var x = readJSON(store.get(SES_KEY, true)); return x && x.email && x.refreshToken ? x : null; }
+  function readSession() { var x = readJSON(store.get(SES_KEY, true)); return x && x.email && x.uid && x.refreshToken ? x : null; }
   function endSession() { store.del(SES_KEY, true); user = null; }
   function signIn(email, pass) {
     return postJSON(AUTH_URL + 'signInWithPassword?key=' + encodeURIComponent(FB.apiKey), { email: email, password: pass, returnSecureToken: true })
@@ -2639,7 +2639,7 @@
     if (c === 'NO_DATABASE') return 'En Firebase falta crear la base de datos (Firestore Database).';
     if (c === 'PERMISSION_DENIED') return reading
       ? 'Firebase no deja leer la carta: falta publicar las reglas de Firestore (Reglas → Publicar).'
-      : 'Firebase no deja guardar con este usuario. En las reglas de Firestore tiene que estar su UID.';
+      : 'Firebase no deja guardar. Las reglas de Firestore tienen que ser las de la guía, con la parte del historial, y llevar el UID de este usuario.';
     if (c === 'RESOURCE_EXHAUSTED') return 'Se ha llegado al límite gratuito de Firebase por hoy. Vuelve a intentarlo mañana.';
     if (c === 'DATOS') return 'La carta guardada en Firebase está dañada.';
     return (reading ? 'No se ha podido cargar la carta guardada' : 'No se ha podido guardar') + ' (' + (c || e.status || 'error') + '). Vuelve a intentarlo en un momento.';
@@ -2777,13 +2777,26 @@
       cur.size += sz;
     });
     var ids = groups.map(function (g, n) { return 'fotos-' + (n + 1); });
+    var menuText = JSON.stringify(prune(clone(snap)));
     var menuWrite = { update: { name: docName('menu'), fields: {
-      datos: { stringValue: JSON.stringify(prune(clone(snap))) },
+      datos: { stringValue: menuText },
       fotos: { arrayValue: ids.length ? { values: ids.map(function (id) { return { stringValue: id }; }) } : {} },
       guardado: { timestampValue: new Date().toISOString() }
     } } };
     if (!force) menuWrite.currentDocument = remote.updateTime ? { updateTime: remote.updateTime } : { exists: false };
-    var writes = [menuWrite], newChunks = {};
+    /* Registro de cambios: una entrada nueva por cada guardado, con la hora del servidor de Google,
+       quién guardó y cómo quedó la carta. Las reglas solo dejan añadir entradas, nunca cambiarlas ni borrarlas. */
+    var stamp = new Date().toISOString().replace(/[:.]/g, '-') + '-' + Math.random().toString(36).slice(2, 8);
+    var histWrite = {
+      update: { name: FS_NAME + '/historial/' + stamp, fields: {
+        datos: { stringValue: menuText },
+        uid: { stringValue: user ? user.uid : '' },
+        email: { stringValue: user ? user.email : '' }
+      } },
+      updateTransforms: [{ fieldPath: 'fecha', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false }
+    };
+    var writes = [menuWrite, histWrite], newChunks = {};
     groups.forEach(function (g, n) {
       var text = JSON.stringify(g.map), id = ids[n];
       newChunks[id] = hash(text);
@@ -2831,7 +2844,7 @@
       openModal('No se ha podido guardar', h('div', {},
         h('p', {}, dataMsg(e, false)),
         denied ? h('p', {}, 'El UID de este usuario es: ', h('code', { class: 'uid' }, user.uid)) : null,
-        denied ? h('p', {}, 'Cópialo en las reglas (Firestore Database → Reglas), en lugar del que hay, y pulsa «Publicar».') : null,
+        denied ? h('p', {}, 'Ponlo en la lista de UID de las reglas (Firestore Database → Reglas) y pulsa «Publicar».') : null,
         h('p', {}, 'Tus cambios no se pierden: siguen en este navegador.')),
         [{ t: 'Cerrar', primary: true }]);
     });
